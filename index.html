@@ -76,6 +76,45 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
   const x=clamp(st.bx+st.tx,b.left,b.right),y=clamp(st.by+st.ty,b.top,b.bottom);
   st.tx=x-st.bx;st.ty=y-st.by;apply(el,false);
  }
+ const fin=n=>{const r=n.getBoundingClientRect(),f=n._f;if(!f)return r;const m=getComputedStyle(n).translate;let cx=0,cy=0;if(m&&m!=='none'){const p=m.split(' ').map(parseFloat);cx=p[0]||0;cy=p[1]||0}const dx=f.x-cx,dy=f.y-cy;return {left:r.left+dx,right:r.right+dx,top:r.top+dy,bottom:r.bottom+dy,width:r.width,height:r.height}};
+ function pushOthers(c,t,w,h){
+  const stage=document.querySelector('.gift-stage');if(!stage)return;
+  const sr=stage.getBoundingClientRect(),vw=innerWidth;
+  const bs=[...document.querySelectorAll('.gift-bubble:not(.is-runaway)')];
+  const rects=new Map(bs.map(n=>[n,fin(n)]));
+  const txt=[...document.querySelectorAll('.gift-title,.gift-intro,.gift-banner,.gift-foot')].map(n=>n.getBoundingClientRect()).filter(o=>o.width>0);
+  const dx=t.x-c.x,dy=t.y-c.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,pad=10;
+  const sm=[];for(let s=0;s<=len;s+=16)sm.push({x:c.x+ux*s,y:c.y+uy*s});sm.push({x:t.x,y:t.y});
+  const hit=(o,x,y,p)=>x-p<o.right&&x+w+p>o.left&&y-p<o.bottom&&y+h+p>o.top;
+  const ixr=(a,o,p)=>a.left-p<o.right&&a.right+p>o.left&&a.top-p<o.bottom&&a.bottom+p>o.top;
+  const hits=bs.filter(n=>{const o=rects.get(n);return sm.some(p=>hit(o,p.x,p.y,pad))}).sort((a,b)=>Math.hypot(rects.get(a).left-c.x,rects.get(a).top-c.y)-Math.hypot(rects.get(b).left-c.x,rects.get(b).top-c.y));
+  hits.forEach((n,i)=>{
+   const o=rects.get(n),bw=o.right-o.left,bh=o.bottom-o.top;
+   const rx=(o.left+o.right)/2-c.x,ry=(o.top+o.bottom)/2-c.y;
+   const s=Math.sign(rx*(-uy)+ry*ux)||1,a0=Math.atan2(ux*s,-uy*s);
+   let pick=null;
+   for(const strict of [true,false]){
+    for(let d=36;d<=340&&!pick;d+=18){
+     for(const off of [0,.6,-.6,1.2,-1.2,2.2,-2.2,Math.PI]){
+      const nx=o.left+Math.cos(a0+off)*d,ny=o.top+Math.sin(a0+off)*d;
+      const r={left:nx,right:nx+bw,top:ny,bottom:ny+bh};
+      if(nx<6||r.right>vw-6||ny<sr.top-10||r.bottom>sr.bottom+10)continue;
+      if(ixr(r,{left:t.x,right:t.x+w,top:t.y,bottom:t.y+h},12))continue;
+      if(strict&&sm.some(p=>ixr(r,{left:p.x,right:p.x+w,top:p.y,bottom:p.y+h},4)))continue;
+      if(bs.some(m=>m!==n&&ixr(r,rects.get(m),8)))continue;
+      if(txt.some(q=>ixr(r,q,6)))continue;
+      pick={x:nx-o.left,y:ny-o.top,r};break;
+     }
+    }
+    if(pick)break;
+   }
+   if(!pick)return;
+   rects.set(n,pick.r);
+   const f=n._f||{x:0,y:0};n._f={x:f.x+pick.x,y:f.y+pick.y};
+   n.style.transition='translate .6s cubic-bezier(.34,1.56,.64,1) '+(80+i*70)+'ms';
+   n.style.translate=n._f.x+'px '+n._f.y+'px';
+  });
+ }
  const flee=(cx,cy)=>{
   const el=document.querySelector(elSel);if(!el)return;
   const r=el.getBoundingClientRect();
@@ -92,7 +131,7 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
   const b=bounds(el),w=el.offsetWidth,h=el.offsetHeight;
   const ccx=st.bx+st.tx+w/2,ccy=st.by+st.ty+h/2;
   const base=Math.atan2(ccy-cy,ccx-cx);
-  const obs=[...document.querySelectorAll('.gift-bubble:not(.is-runaway),.gift-cta,.gift-back,.gift-title,.gift-intro,.gift-note,.gift-kicker,.gift-big,.gift-banner,.gift-foot,.gift-yes:not(.is-runaway)')].map(n=>n.getBoundingClientRect()).filter(o=>o.width>0&&o.height>0);
+  const obs=[...document.querySelectorAll('.gift-bubble:not(.is-runaway),.gift-cta,.gift-back,.gift-title,.gift-intro,.gift-note,.gift-kicker,.gift-big,.gift-banner,.gift-foot,.gift-yes:not(.is-runaway)')].map(n=>fin(n)).filter(o=>o.width>0&&o.height>0);
   const ovf=(x,y)=>{x-=6;y-=6;const ww=w+12,hh=h+12;let v=0;for(const o of obs){const ow=Math.min(x+ww,o.right)-Math.max(x,o.left),oh=Math.min(y+hh,o.bottom)-Math.max(y,o.top);if(ow>0&&oh>0)v+=ow*oh;}return v};
   const cur={x:st.bx+st.tx,y:st.by+st.ty};
   let best={x:cur.x,y:cur.y},score=-Infinity,bov=ovf(cur.x,cur.y);
@@ -125,6 +164,7 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
   st.tx=best.x-st.bx;st.ty=best.y-st.by;
   st.rot=((st.dodges%2?1:-1)*(2+Math.random()*3)).toFixed(1)*1;
   apply(el,true);
+  if(elSel==='#iph')pushOthers(cur,best,w,h);
   if(onDodge)onDodge(st.dodges);
  };
  return {st,flee,constrain};
