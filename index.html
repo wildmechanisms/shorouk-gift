@@ -110,13 +110,18 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
    const s=4000+Math.min(hop,w*2)-ov/(w*h)*12000;
    if(s>score){score=s;best={x,y};bov=ov;}
   }}
-  if(Math.hypot(best.x-cur.x,best.y-cur.y)<w){for(let i=0;i<60;i++){
-   const ang=Math.random()*6.283,D=w+Math.random()*w*2;
-   const x=clamp(ccx+Math.cos(ang)*D-w/2,b.left,b.right),y=clamp(ccy+Math.sin(ang)*D-h/2,b.top,b.bottom);
-   const ov=ovf(x,y),hop=Math.hypot(x-cur.x,y-cur.y);
-   const s=8000-Math.abs(hop-w*1.5)-ov/(w*h)*12000;
-   if(s>score){score=s;best={x,y};bov=ov;}
-  }}
+  const need=Math.max(w,h)*1.05;
+  if(Math.hypot(best.x-cur.x,best.y-cur.y)<need){
+   let g=null,gs=-Infinity;
+   for(let x=b.left;x<=b.right+.5;x+=14)for(let y=b.top;y<=b.bottom+.5;y+=14){
+    const hop=Math.hypot(x-cur.x,y-cur.y);if(hop<need)continue;
+    const ov=ovf(x,y);
+    const s=-ov/(w*h)*12000+Math.min(Math.hypot(cx-x-w/2,cy-y-h/2),w*2.2)-Math.abs(hop-need*1.5)*.5+Math.random()*20;
+    if(s>gs){gs=s;g={x,y};}
+   }
+   if(g)best=g;
+   else{let far=-1;for(const x of [b.left,b.right])for(const y of [b.top,b.bottom]){const hp=Math.hypot(x-cur.x,y-cur.y);if(hp>far){far=hp;best={x,y};}}}
+  }
   st.tx=best.x-st.bx;st.ty=best.y-st.by;
   st.rot=((st.dodges%2?1:-1)*(2+Math.random()*3)).toFixed(1)*1;
   apply(el,true);
