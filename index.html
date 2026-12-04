@@ -12,7 +12,7 @@ html,body{margin:0;min-height:100%;background:var(--ds-page);font-family:-apple-
 .gift-title{font-size:clamp(26px,7vw,38px);line-height:1.15;margin:0 0 10px;font-weight:800}
 .gift-intro{color:var(--ds-ink-2);margin:0 auto 14px;max-width:440px}
 .gift-banner{font-weight:700;color:#c4365f;margin:0 0 8px}
-.gift-stage{position:relative;width:100%;height:calc(3 * (var(--b) + 64px));margin-top:8px}
+.gift-stage{position:relative;width:100%;height:calc(3 * (var(--b) + 88px) + 1.2 * (var(--b) + 64px));margin-top:8px}
 .gift-spot{position:absolute;inset:0;pointer-events:none}
 .gift-bubble{position:absolute;width:var(--b);display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;background:none;border:0;cursor:pointer;font:inherit;color:var(--ds-ink);rotate:var(--rot)}
 .gift-circle{width:var(--b);height:var(--b);border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(60,30,50,.14);animation:gift-bob 3.4s ease-in-out infinite;animation-delay:var(--delay,0s);transition:scale .2s}
@@ -56,7 +56,7 @@ const root=document.getElementById('root');
 let screen='pick',picked=null,done=false,backMsg=false,layout=null;
 let runaways=[];
 function scatter(){const cells=[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,5);const order=[...ids].sort(()=>Math.random()-.5);const out={};order.forEach((id,i)=>{out[id]={col:cells[i]%2,row:Math.floor(cells[i]/2),rx:.05+Math.random()*.9,ry:.05+Math.random()*.9,rot:Math.round(Math.random()*14-7),delay:Math.random()*2}});return out}
-function slot(p){return `left:calc(${p.col*50}% + ${p.rx} * (50% - var(--b)));top:calc(${p.row*33.333}% + ${p.ry} * (33.333% - var(--b) - 44px));--rot:${p.rot}deg;--delay:${p.delay}s;`}
+function slot(p){return `left:calc(${p.col*50}% + ${p.rx} * (50% - var(--b)));top:calc(${p.row} * (var(--b) + 88px) + ${p.ry} * 44px);--rot:${p.rot}deg;--delay:${p.delay}s;`}
 function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
  const st={dodges:0,last:-Infinity};
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -86,15 +86,18 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
    el.style.transition='left .42s cubic-bezier(.34,1.56,.64,1),top .42s cubic-bezier(.34,1.56,.64,1),rotate .42s ease-out';}
   const b=bounds(el),w=el.offsetWidth,h=el.offsetHeight;
   const ccx=parseFloat(el.style.left)+w/2,ccy=parseFloat(el.style.top)+h/2;
-  const base=Math.atan2(ccy-cy,ccx-cx),D=60+Math.random()*50;
-  let best={x:parseFloat(el.style.left),y:parseFloat(el.style.top)},score=-Infinity;
-  for(let i=0;i<9;i++){
-   const ang=base+(Math.random()-.5)*1.8;
+  const base=Math.atan2(ccy-cy,ccx-cx);
+  const obs=[...document.querySelectorAll('.gift-bubble:not(.is-runaway),.gift-cta,.gift-back,.gift-title,.gift-intro,.gift-note,.gift-kicker,.gift-big,.gift-banner,.gift-foot,.gift-yes:not(.is-runaway)')].map(n=>n.getBoundingClientRect()).filter(o=>o.width>0&&o.height>0);
+  let best={x:parseFloat(el.style.left),y:parseFloat(el.style.top)},score=-Infinity,bov=0;
+  for(let i=0;i<48;i++){
+   const ang=base+(Math.random()-.5)*(i<24?1.8:4.4),D=(i<24?60:50)+Math.random()*(i<24?50:90);
    const x=clamp(ccx+Math.cos(ang)*D-w/2,b.left,b.right),y=clamp(ccy+Math.sin(ang)*D-h/2,b.top,b.bottom);
-   const s=Math.hypot(cx-x-w/2,cy-y-h/2);
-   if(s>score){score=s;best={x,y};}
+   const ovf=(x,y)=>{let v=0;for(const o of obs){const ow=Math.min(x+w+8,o.right)-Math.max(x-8,o.left),oh=Math.min(y+h+8,o.bottom)-Math.max(y-8,o.top);if(ow>0&&oh>0)v+=ow*oh;}return v};let ov=ovf(x,y);
+   const s=Math.min(Math.hypot(cx-x-w/2,cy-y-h/2),w*1.6)-ov/(w*h)*2000;
+   if(s>score){score=s;best={x,y};bov=ov;}
   }
-  el.style.rotate=((st.dodges%2?1:-1)*(5+Math.random()*9)).toFixed(1)+'deg';
+  {const cx0=parseFloat(el.style.left),cy0=parseFloat(el.style.top);if(bov>0&&(()=>{let v=0;for(const o of obs){const ow=Math.min(cx0+w+8,o.right)-Math.max(cx0-8,o.left),oh=Math.min(cy0+h+8,o.bottom)-Math.max(cy0-8,o.top);if(ow>0&&oh>0)v+=ow*oh;}return v})()===0)best={x:cx0,y:cy0};}
+  el.style.rotate=((st.dodges%2?1:-1)*(3+Math.random()*4)).toFixed(1)+'deg';
   el.style.left=best.x+'px';el.style.top=best.y+'px';
   if(onDodge)onDodge(st.dodges);
  };
