@@ -21,7 +21,7 @@ html,body{margin:0;min-height:100%;background:var(--ds-page);font-family:-apple-
 .gift-bubble:hover .gift-circle{scale:1.07}
 .gift-name{font-weight:700;font-size:15px}
 .gift-tick{color:var(--ds-ink-2);font-size:12px;min-height:16px}
-.gift-bubble.is-runaway{transition:transform .18s ease-out;z-index:10;touch-action:none;pointer-events:none}
+.gift-bubble.is-runaway{transition:transform .42s cubic-bezier(.34,1.56,.64,1);z-index:10;touch-action:none;pointer-events:none;will-change:transform}
 .gift-bubble.is-runaway:hover .gift-circle{scale:1}
 .gift-panel{padding-top:12px}
 .gift-kicker{text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:700;color:var(--ds-ink-2);margin:0 0 14px}
@@ -32,7 +32,7 @@ html,body{margin:0;min-height:100%;background:var(--ds-page);font-family:-apple-
 .gift-note{color:var(--ds-ink-2);font-size:14px;margin:6px auto 8px;max-width:420px}
 .gift-yeszone{height:150px;display:flex;align-items:center;justify-content:center}
 .gift-yes{padding:12px 22px;border-radius:999px;border:0;background:#e2547a;color:#fff;font:inherit;font-weight:700;position:relative;z-index:3}
-.gift-yes.is-runaway{transition:transform .18s ease-out;touch-action:none;pointer-events:none}
+.gift-yes.is-runaway{transition:transform .42s cubic-bezier(.34,1.56,.64,1);touch-action:none;pointer-events:none;will-change:transform}
 .gift-foot{margin:28px 0 0;font-size:12px;color:var(--ds-ink-2)}
 html[dir="rtl"] .gift-intro{line-height:1.8}html[dir="rtl"] .gift-title{line-height:1.35}
 </style></head><body><div id="root"><div class="gift-page"><div class="gift-screen"><h1 class="gift-title">Happy birthday, Shorouk! <span aria-hidden="true">🎂</span></h1><p class="gift-intro">Happy birthday, Shorouk, my love and the most wonderful wife. Life with you is the best gift, and I love you today and every day. May God keep you for me and keep you always happy. ❤️</p><div class="gift-stage"><div class="gift-spot"></div>
@@ -58,16 +58,23 @@ let runaways=[];
 function scatter(){const cells=[0,1,2,3,4,5].sort(()=>Math.random()-.5).slice(0,5);const order=[...ids].sort(()=>Math.random()-.5);const out={};order.forEach((id,i)=>{out[id]={col:cells[i]%2,row:Math.floor(cells[i]/2),rx:.05+Math.random()*.9,ry:.05+Math.random()*.9,rot:Math.round(Math.random()*14-7),delay:Math.random()*2}});return out}
 function slot(p){return `left:calc(${p.col*50}% + ${p.rx} * (50% - var(--b)));top:calc(${p.row} * (var(--b) + 88px) + ${p.ry} * 44px);--rot:${p.rot}deg;--delay:${p.delay}s;`}
 function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
- const st={dodges:0,last:-Infinity};
+ const st={dodges:0,last:-Infinity,fixed:false,bx:0,by:0,tx:0,ty:0,rot:0};
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
  function bounds(el){
   const v=window.visualViewport;
   const left=(v?v.offsetLeft:0)+12,top=(v?v.offsetTop:0)+20;
   return {left,top,right:left+(v?v.width:innerWidth)-24-el.offsetWidth,bottom:top+(v?v.height:innerHeight)-40-el.offsetHeight};
  }
+ function apply(el,anim){
+  if(!anim)el.style.transition='none';
+  el.style.transform=`translate3d(${st.tx}px,${st.ty}px,0) rotate(${st.rot}deg)`;
+  if(!anim){void el.offsetWidth;el.style.transition='transform .42s cubic-bezier(.34,1.56,.64,1)';}
+ }
  function constrain(){
-  const el=document.querySelector(elSel);if(!el||el.style.position!=='fixed')return;
-  const b=bounds(el);el.style.left=clamp(parseFloat(el.style.left),b.left,b.right)+'px';el.style.top=clamp(parseFloat(el.style.top),b.top,b.bottom)+'px';
+  const el=document.querySelector(elSel);if(!el||!st.fixed)return;
+  const b=bounds(el);
+  const x=clamp(st.bx+st.tx,b.left,b.right),y=clamp(st.by+st.ty,b.top,b.bottom);
+  st.tx=x-st.bx;st.ty=y-st.by;apply(el,false);
  }
  const flee=(cx,cy)=>{
   const el=document.querySelector(elSel);if(!el)return;
@@ -77,32 +84,47 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
   st.last=performance.now();st.dodges++;
   const text=taunts[Math.min(st.dodges,taunts.length-1)];
   if(tauntSel)el.querySelector(tauntSel).textContent=text;else el.textContent=text;
-  const first=el.parentNode!==root;
-  const r0=el.getBoundingClientRect();
-  if(first){root.appendChild(el);el.style.position='fixed';el.style.transform='none';el.style.transition='none';
+  if(!st.fixed){root.appendChild(el);el.style.position='fixed';el.style.rotate='0deg';
    if(elSel==='#iph')el.style.width='clamp(100px,29vw,150px)';
    el.style.setProperty('--b','clamp(100px,29vw,150px)');
-   el.style.left=r0.left+'px';el.style.top=r0.top+'px';el.style.rotate='0deg';void el.offsetWidth;
-   el.style.transition='left .42s cubic-bezier(.34,1.56,.64,1),top .42s cubic-bezier(.34,1.56,.64,1),rotate .42s ease-out';}
+   st.bx=r.left;st.by=r.top;st.tx=0;st.ty=0;st.fixed=true;
+   el.style.left=st.bx+'px';el.style.top=st.by+'px';apply(el,false);}
   const b=bounds(el),w=el.offsetWidth,h=el.offsetHeight;
-  const ccx=parseFloat(el.style.left)+w/2,ccy=parseFloat(el.style.top)+h/2;
+  const ccx=st.bx+st.tx+w/2,ccy=st.by+st.ty+h/2;
   const base=Math.atan2(ccy-cy,ccx-cx);
   const obs=[...document.querySelectorAll('.gift-bubble:not(.is-runaway),.gift-cta,.gift-back,.gift-title,.gift-intro,.gift-note,.gift-kicker,.gift-big,.gift-banner,.gift-foot,.gift-yes:not(.is-runaway)')].map(n=>n.getBoundingClientRect()).filter(o=>o.width>0&&o.height>0);
-  let best={x:parseFloat(el.style.left),y:parseFloat(el.style.top)},score=-Infinity,bov=0;
-  for(let i=0;i<48;i++){
-   const ang=base+(Math.random()-.5)*(i<24?1.8:4.4),D=(i<24?60:50)+Math.random()*(i<24?50:90);
+  const ovf=(x,y)=>{x-=6;y-=6;const ww=w+12,hh=h+12;let v=0;for(const o of obs){const ow=Math.min(x+ww,o.right)-Math.max(x,o.left),oh=Math.min(y+hh,o.bottom)-Math.max(y,o.top);if(ow>0&&oh>0)v+=ow*oh;}return v};
+  const cur={x:st.bx+st.tx,y:st.by+st.ty};
+  let best={x:cur.x,y:cur.y},score=-Infinity,bov=ovf(cur.x,cur.y);
+  for(let i=0;i<80;i++){
+   const ang=base+(Math.random()-.5)*(i<32?2.2:4.4),D=w+Math.random()*w*.7;
    const x=clamp(ccx+Math.cos(ang)*D-w/2,b.left,b.right),y=clamp(ccy+Math.sin(ang)*D-h/2,b.top,b.bottom);
-   const ovf=(x,y)=>{let v=0;for(const o of obs){const ow=Math.min(x+w+8,o.right)-Math.max(x-8,o.left),oh=Math.min(y+h+8,o.bottom)-Math.max(y-8,o.top);if(ow>0&&oh>0)v+=ow*oh;}return v};let ov=ovf(x,y);
-   const s=Math.min(Math.hypot(cx-x-w/2,cy-y-h/2),w*1.6)-ov/(w*h)*2000;
+   const ov=ovf(x,y),hop=Math.hypot(x-cur.x,y-cur.y);
+   const s=(hop>=w?800:hop*4)+Math.min(Math.hypot(cx-x-w/2,cy-y-h/2),w*2.2)-ov/(w*h)*12000;
    if(s>score){score=s;best={x,y};bov=ov;}
   }
-  {const cx0=parseFloat(el.style.left),cy0=parseFloat(el.style.top);if(bov>0&&(()=>{let v=0;for(const o of obs){const ow=Math.min(cx0+w+8,o.right)-Math.max(cx0-8,o.left),oh=Math.min(cy0+h+8,o.bottom)-Math.max(cy0-8,o.top);if(ow>0&&oh>0)v+=ow*oh;}return v})()===0)best={x:cx0,y:cy0};}
-  el.style.rotate=((st.dodges%2?1:-1)*(3+Math.random()*4)).toFixed(1)+'deg';
-  el.style.left=best.x+'px';el.style.top=best.y+'px';
+  if(bov>0){for(let i=0;i<48;i++){
+   const ang=Math.random()*6.283,D=w+Math.random()*w*1.8;
+   const x=clamp(ccx+Math.cos(ang)*D-w/2,b.left,b.right),y=clamp(ccy+Math.sin(ang)*D-h/2,b.top,b.bottom);
+   const ov=ovf(x,y),hop=Math.hypot(x-cur.x,y-cur.y);
+   const s=4000+Math.min(hop,w*2)-ov/(w*h)*12000;
+   if(s>score){score=s;best={x,y};bov=ov;}
+  }}
+  if(Math.hypot(best.x-cur.x,best.y-cur.y)<w){for(let i=0;i<60;i++){
+   const ang=Math.random()*6.283,D=w+Math.random()*w*2;
+   const x=clamp(ccx+Math.cos(ang)*D-w/2,b.left,b.right),y=clamp(ccy+Math.sin(ang)*D-h/2,b.top,b.bottom);
+   const ov=ovf(x,y),hop=Math.hypot(x-cur.x,y-cur.y);
+   const s=8000-Math.abs(hop-w*1.5)-ov/(w*h)*12000;
+   if(s>score){score=s;best={x,y};bov=ov;}
+  }}
+  st.tx=best.x-st.bx;st.ty=best.y-st.by;
+  st.rot=((st.dodges%2?1:-1)*(2+Math.random()*3)).toFixed(1)*1;
+  apply(el,true);
   if(onDodge)onDodge(st.dodges);
  };
  return {st,flee,constrain};
 }
+
 let iphoneR=null,yesR=null;
 function onPtr(e){if(iphoneR)iphoneR.flee(e.clientX,e.clientY);if(yesR)yesR.flee(e.clientX,e.clientY)}
 document.addEventListener('pointermove',onPtr);document.addEventListener('pointerdown',onPtr);
