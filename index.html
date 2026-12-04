@@ -73,24 +73,28 @@ function makeRunaway(taunts,elSel,boxSel,tauntSel,onDodge){
   const el=document.querySelector(elSel);if(!el)return;
   const r=el.getBoundingClientRect();
   if(Math.hypot(cx-r.left-r.width/2,cy-r.top-r.height/2)>r.width*.95)return;
-  if(performance.now()-st.last<210)return;
+  if(performance.now()-st.last<380)return;
   st.last=performance.now();st.dodges++;
   const text=taunts[Math.min(st.dodges,taunts.length-1)];
   if(tauntSel)el.querySelector(tauntSel).textContent=text;else el.textContent=text;
-  // Escape the animated screen's containing block, then use one coordinate space.
-  if(el.parentNode!==root)root.appendChild(el);
-  el.style.position='fixed';el.style.rotate='0deg';el.style.transform='none';el.style.transition='none';
-  if(elSel==='#iph')el.style.width='clamp(100px,29vw,150px)';
-  el.style.setProperty('--b','clamp(100px,29vw,150px)');
+  const first=el.parentNode!==root;
+  const r0=el.getBoundingClientRect();
+  if(first){root.appendChild(el);el.style.position='fixed';el.style.transform='none';el.style.transition='none';
+   if(elSel==='#iph')el.style.width='clamp(100px,29vw,150px)';
+   el.style.setProperty('--b','clamp(100px,29vw,150px)');
+   el.style.left=r0.left+'px';el.style.top=r0.top+'px';el.style.rotate='0deg';void el.offsetWidth;
+   el.style.transition='left .42s cubic-bezier(.34,1.56,.64,1),top .42s cubic-bezier(.34,1.56,.64,1),rotate .42s ease-out';}
   const b=bounds(el),w=el.offsetWidth,h=el.offsetHeight;
-  const others=[...document.querySelectorAll('.gift-bubble:not(.is-runaway),.gift-cta')].map(n=>n.getBoundingClientRect());
-  let best={x:b.left,y:b.top},score=-Infinity;
-  for(let i=0;i<100;i++){
-   const x=b.left+Math.random()*Math.max(0,b.right-b.left),y=b.top+Math.random()*Math.max(0,b.bottom-b.top);
-   let overlap=0;for(const o of others){const ow=Math.min(x+w,o.right)-Math.max(x,o.left),oh=Math.min(y+h,o.bottom)-Math.max(y,o.top);if(ow>0&&oh>0)overlap+=ow*oh;}
-   const s=Math.min(Math.hypot(cx-x-w/2,cy-y-h/2),w*3)-overlap/(w*h)*500;
+  const ccx=parseFloat(el.style.left)+w/2,ccy=parseFloat(el.style.top)+h/2;
+  const base=Math.atan2(ccy-cy,ccx-cx),D=60+Math.random()*50;
+  let best={x:parseFloat(el.style.left),y:parseFloat(el.style.top)},score=-Infinity;
+  for(let i=0;i<9;i++){
+   const ang=base+(Math.random()-.5)*1.8;
+   const x=clamp(ccx+Math.cos(ang)*D-w/2,b.left,b.right),y=clamp(ccy+Math.sin(ang)*D-h/2,b.top,b.bottom);
+   const s=Math.hypot(cx-x-w/2,cy-y-h/2);
    if(s>score){score=s;best={x,y};}
   }
+  el.style.rotate=((st.dodges%2?1:-1)*(5+Math.random()*9)).toFixed(1)+'deg';
   el.style.left=best.x+'px';el.style.top=best.y+'px';
   if(onDodge)onDodge(st.dodges);
  };
